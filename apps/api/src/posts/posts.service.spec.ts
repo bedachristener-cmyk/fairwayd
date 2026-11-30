@@ -3,6 +3,7 @@ import { PostsService } from './posts.service';
 function createService(prismaOverrides: Record<string, any> = {}) {
   const prisma = {
     userBlock: { findFirst: jest.fn().mockResolvedValue(null) },
+    user: { findUnique: jest.fn().mockResolvedValue({ name: 'Test Liker', handle: 'liker' }) },
     post: {
       findUnique: jest.fn(),
     },
@@ -52,7 +53,8 @@ describe('PostsService notifications', () => {
         userId: 'post-owner',
         type: 'post_like',
         title: 'New like',
-        body: 'Someone liked your post.',
+        body: 'Test Liker liked your post.',
+        actorUserId: 'liker',
         link: '/feed?postId=post-1',
       });
     });
