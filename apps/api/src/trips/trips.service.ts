@@ -1337,6 +1337,14 @@ export class TripsService {
             dto.documentIds,
           );
 
+    // Permission lookup intentionally selects only a few fields. Use a complete
+    // pre-update snapshot for notifications, otherwise omitted fields look like
+    // newly added values (e.g. the tee time when changing a transfer time).
+    const beforeForNotification = await this.prisma.tripItem.findUnique({
+      where: { id: itemId },
+      include: tripItemInclude,
+    });
+
     const item = await this.prisma.tripItem.update({
       where: {
         id: itemId,
@@ -1449,7 +1457,7 @@ export class TripsService {
       );
     }
 
-    await this.notifyTripItemChange(tripId, userId, item.id, 'updated', existingItem, item);
+    await this.notifyTripItemChange(tripId, userId, item.id, 'updated', beforeForNotification ?? existingItem, item);
     return this.filterTripItemDocumentsForUser(item, userId, membership.id);
   }
 
@@ -1717,8 +1725,14 @@ export class TripsService {
         const fields: Array<[string, string]> = [
           ['title', 'Name'], ['date', 'Date'], ['endDate', 'End date'],
           ['startTime', 'Start time'], ['endTime', 'End time'],
-          ['address', 'Meeting point'], ['departureFromHotelTime', String(after?.type ?? before?.type ?? '').toLowerCase() === 'restaurant' ? 'Meeting time' : 'Departure from hotel'],
+          ['address', 'Meeting point'], ['departureFromHotelTime',
+            String(after?.type ?? before?.type ?? '').toLowerCase() === 'restaurant'
+              ? 'Meeting time'
+              : String(after?.type ?? before?.type ?? '').toLowerCase() === 'golf_round'
+                ? 'Transfer time' : 'Departure from hotel'],
           ['locationName', 'Location'], ['provider', 'Provider'],
+          ['notes', 'Notes'], ['returnToHotel', 'Return to hotel'],
+          ['roundDurationMinutes', 'Round duration'], ['bookingRef', 'Booking reference'],
           ['greenFee', 'Green fee'], ['caddyFee', 'Caddy fee'],
           ['cartFee', 'Cart fee'], ['directPrice', 'Price'],
           ['providerPrice', 'Provider price'], ['amount', 'Amount'],
@@ -1738,6 +1752,8 @@ export class TripsService {
           changes.push('Cost allocation updated');
         }
       }
+      // An unchanged save should not generate another push notification.
+      if (action === 'updated' && before && after && changes.length === 0) return;
       // Put the first concrete change in the notification title so it remains
       // useful on Android lock screens, where the body may be collapsed.
       const primaryChange = changes[0] || null;
@@ -1751,14 +1767,37 @@ export class TripsService {
       const body = action === 'updated' && primaryChange
         ? `${primaryChange}\n${actorName} · ${tripName}${changes.length > 1 ? ` · +${changes.length - 1} more changes` : ''}`
         : `${actorName} · ${tripName}: ${detail}`;
+      const itemLink = `/trips/${encodeURIComponent(tripId)}#item=${encodeURIComponent(item.id)}`;
       for (const recipientUserId of recipients) {
+        if (action === 'updated') {
+          // Rapid successive saves are a single user action from the
+          // recipient's perspective. Refresh the in-app notification,
+          // without sending a second push for the same item.
+          const recent = await this.prisma.notification.findFirst({
+            where: {
+              userId: recipientUserId,
+              type: 'trip_item_updated',
+              link: itemLink,
+              createdAt: { gte: new Date(Date.now() - 30_000) },
+            },
+            orderBy: { createdAt: 'desc' },
+            select: { id: true },
+          });
+          if (recent) {
+            await this.prisma.notification.update({
+              where: { id: recent.id },
+              data: { title, body, actorUserId },
+            });
+            continue;
+          }
+        }
         await this.notifications.createNotification({
           userId: recipientUserId,
           actorUserId,
           type: action === 'created' ? 'trip_item_created' : 'trip_item_updated',
           title,
           body,
-          link: `/trips/${encodeURIComponent(tripId)}#item=${encodeURIComponent(item.id)}`,
+          link: itemLink,
         });
       }
     } catch (error) {
