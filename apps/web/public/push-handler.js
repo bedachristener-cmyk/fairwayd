@@ -13,8 +13,10 @@ self.addEventListener('push', function (event) {
     ? payload.title : 'Fairwayd';
   var rawPath = typeof payload.path === 'string' ? payload.path : '/trips';
   // Restrict navigation to known same-origin notification destinations.
-  var allowed = /^\\/trips(?:\\/|$)/.test(rawPath) || /^\\/feed(?:[?#]|$)/.test(rawPath) ||
-    /^\\/u\\/[a-zA-Z0-9_-]+$/.test(rawPath) || rawPath === '/follow-requests';
+  var allowed = rawPath.startsWith('/trips/') || rawPath === '/trips' ||
+    rawPath === '/feed' || rawPath.startsWith('/feed?') ||
+    rawPath.startsWith('/feed#') || rawPath === '/follow-requests' ||
+    (rawPath.startsWith('/u/') && rawPath.length > 3 && !rawPath.slice(3).includes('/'));
   var path = allowed && !rawPath.startsWith('//') ? rawPath : '/';
   event.waitUntil((async function () {
     // The Badging API is optional; a missing implementation must never block push.
@@ -45,9 +47,10 @@ self.addEventListener('notificationclick', function (event) {
   event.notification.close();
   var path = event.notification.data && event.notification.data.path || '/trips';
   var url = new URL(path, self.location.origin);
-  if (url.origin !== self.location.origin ||
-    !(/^\\/trips(?:\\/|$)/.test(url.pathname) || url.pathname === '/feed' ||
-      /^\\/u\\/[a-zA-Z0-9_-]+$/.test(url.pathname) || url.pathname === '/follow-requests')) {
+  var safeDestination = url.pathname === '/trips' || url.pathname.startsWith('/trips/') ||
+    url.pathname === '/feed' || url.pathname === '/follow-requests' ||
+    (url.pathname.startsWith('/u/') && url.pathname.length > 3 && !url.pathname.slice(3).includes('/'));
+  if (url.origin !== self.location.origin || !safeDestination) {
     url = new URL('/', self.location.origin);
   }
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
