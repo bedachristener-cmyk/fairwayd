@@ -69,7 +69,7 @@ describe('TripPushDeliveryService', () => {
       title: 'Trip item updated',
       body: 'A trip item was updated.',
       path: '/trips/trip1',
-      tag: expect.stringMatching(/^fairwayd-trip-trip1-\\d+$/),
+      tag: expect.stringMatching(/^fairwayd-trip-trip1-[0-9]+$/),
     });
   });
 
