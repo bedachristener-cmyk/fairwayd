@@ -22,7 +22,10 @@ export class TripPushDeliveryService {
       where: { id: userId }, select: { pushTripNotifications: true },
     });
     if (!user?.pushTripNotifications) return;
-    const safePath = path && /^(\\/feed(?:[?#].*)?|\\/u\\/[a-zA-Z0-9_-]+|\\/follow-requests)$/.test(path)
+    const safePath = path && !path.startsWith('//') &&
+      (path === '/follow-requests' || path === '/feed' ||
+        path.startsWith('/feed?') || path.startsWith('/feed#') ||
+        /^\\/u\\/[a-zA-Z0-9_-]+$/.test(path))
       ? path : '/';
     const subscriptions = await this.prisma.pushSubscription.findMany({
       where: { userId }, select: { id: true, endpoint: true, p256dh: true, auth: true },
