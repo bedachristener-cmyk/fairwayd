@@ -70,6 +70,9 @@ jobs:
           if ! grep -q 'pushTripNotifications' /tmp/before-pending.prisma; then
             npx prisma db execute --file prisma/migrations/20261123010000_trip_push_subscriptions/migration.sql
           fi
+          if ! grep -q 'notificationPreferences' /tmp/before-pending.prisma; then
+            npx prisma db execute --file prisma/migrations/20261130010000_notification_category_preferences/migration.sql
+          fi
           npm test -- --runInBand pending-changes.integration.spec.ts entry-guides.spec.ts pending-posts.integration.spec.ts
   web-build:
     runs-on: ubuntu-latest
