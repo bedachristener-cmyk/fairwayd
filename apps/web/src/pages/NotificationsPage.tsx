@@ -11,6 +11,7 @@ import {
 } from "../api/notifications";
 import MobilePageHeader from "../components/MobilePageHeader";
 import TripPushSettings from "../components/TripPushSettings";
+import NotificationCategorySettings from "../components/NotificationCategorySettings";
 import { EmptyState, NotificationRowsSkeleton } from "../components/PolishStates";
 
 type NotificationEntry = {
@@ -342,6 +343,7 @@ export default function NotificationsPage() {
       />
 
       {auth?.token ? <TripPushSettings token={auth.token} /> : null}
+      {auth?.token ? <NotificationCategorySettings token={auth.token} /> : null}
 
       <section style={sectionStyle}>
         <div style={sectionHeaderStyle}>
