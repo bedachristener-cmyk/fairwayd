@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { TripPushDeliveryService } from './trip-push-delivery.service';
 import { validatePushEndpoint } from './web-push-transport';
+import { NOTIFICATION_CATEGORIES, categoryForNotificationType, normalizeNotificationPreferences } from './notification-category-preferences';
 
 type CreateNotificationInput = {
   userId: string;
@@ -23,6 +24,42 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     @Optional() private readonly tripPushDelivery?: TripPushDeliveryService,
   ) {}
+
+  async categoryPreferences(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: this.requireUserId(userId) },
+      select: { notificationPreferences: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return normalizeNotificationPreferences(user.notificationPreferences);
+  }
+
+  async updateCategoryPreferences(userId: string, input: unknown) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new BadRequestException('Invalid notification preferences');
+    }
+    const changes = input as Record<string, unknown>;
+    if (!Object.keys(changes).length || Object.keys(changes).some(k => !NOTIFICATION_CATEGORIES.includes(k as any))) {
+      throw new BadRequestException('Unknown notification category');
+    }
+    for (const value of Object.values(changes)) {
+      if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        Object.keys(value).some(k => k !== 'inApp' && k !== 'push') ||
+        Object.values(value).some(v => typeof v !== 'boolean')) {
+        throw new BadRequestException('Notification channels must be booleans');
+      }
+    }
+    const uid = this.requireUserId(userId);
+    const user = await this.prisma.user.findUnique({ where: { id: uid }, select: { notificationPreferences: true } });
+    if (!user) throw new NotFoundException('User not found');
+    const merged = normalizeNotificationPreferences(user.notificationPreferences);
+    for (const category of Object.keys(changes) as Array<keyof typeof merged>) {
+      merged[category] = { ...merged[category], ...(changes[category] as object) };
+      if (!merged[category].inApp) merged[category].push = false;
+    }
+    await this.prisma.user.update({ where: { id: uid }, data: { notificationPreferences: merged } });
+    return merged;
+  }
 
   async emailPreferences(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -234,6 +271,13 @@ export class NotificationsService {
       throw new BadRequestException('Notification title is required');
     }
 
+    const settingsUser = await this.prisma.user.findUnique({
+      where: { id: userId }, select: { notificationPreferences: true },
+    });
+    const category = categoryForNotificationType(type);
+    const categorySettings = normalizeNotificationPreferences(settingsUser?.notificationPreferences)[category];
+    if (!categorySettings.inApp) return { skipped: true, reason: 'notification_preference' };
+
     const emailCategory =
       ['trip_member_added', 'trip_member_removed'].includes(type)
         ? 'emailTripNotifications'
@@ -277,7 +321,7 @@ export class NotificationsService {
 
     // Push delivery is an optional side effect; it must never block or fail
     // the original notification or the trip mutation.
-    if (this.tripPushDelivery &&
+    if (categorySettings.push && this.tripPushDelivery &&
       (type.startsWith('trip_item_') || type.startsWith('trip_document_')) &&
       link?.startsWith('/trips/')) {
       const tripId = link.slice('/trips/'.length).split(/[\/#?]/)[0];
