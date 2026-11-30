@@ -333,6 +333,14 @@ export class NotificationsService {
           // Delivery failure must not prevent the in-app notification.
         }
       }
+    } else if (categorySettings.push && this.tripPushDelivery &&
+      (category === 'comments' || category === 'follows')) {
+      try {
+        const unreadCount = await this.prisma.notification.count({ where: { userId, readAt: null } });
+        await this.tripPushDelivery.deliverGeneralToUser(userId, title, body, link, created.id, unreadCount);
+      } catch {
+        // Push failure must not affect the in-app notification.
+      }
     }
     return created;
   }
