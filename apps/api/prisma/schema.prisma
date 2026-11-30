@@ -35,6 +35,7 @@ model User {
   favoriteGolfDestinationPrivacy FieldPrivacy            @default(PUBLIC)
   emailTripNotifications         Boolean                 @default(true)
   pushTripNotifications          Boolean                 @default(false)
+  notificationPreferences        Json?
   pushSubscriptions              PushSubscription[]
   emailFollowNotifications       Boolean                 @default(true)
   emailModerationNotifications   Boolean                 @default(true)
