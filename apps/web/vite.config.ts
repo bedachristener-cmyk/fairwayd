@@ -46,7 +46,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        importScripts: ['/push-handler.js?v=20261126-2'],
+        importScripts: ['/push-handler.js?v=20261130-1'],
         clientsClaim: true,
         skipWaiting: true,
         cleanupOutdatedCaches: true,
