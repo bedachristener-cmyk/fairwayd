@@ -46,3 +46,15 @@ export function markAllNotificationsRead(token: string | null | undefined) {
     { token },
   );
 }
+
+export type NotificationCategory = "trip" | "comments" | "postLikes" | "commentLikes" | "follows" | "activity";
+export type NotificationChannels = { inApp: boolean; push: boolean };
+export type NotificationCategoryPreferences = Record<NotificationCategory, NotificationChannels>;
+
+export function fetchNotificationCategoryPreferences(token: string) {
+  return apiGet<NotificationCategoryPreferences>("/notifications/category-preferences", { token });
+}
+
+export function saveNotificationCategoryPreferences(token: string, preferences: NotificationCategoryPreferences) {
+  return apiPatch<NotificationCategoryPreferences>("/notifications/category-preferences", { token, body: preferences });
+}
