@@ -643,11 +643,16 @@ export class PostsService {
     }
 
     if (post.userId !== uid) {
+      const actor = await this.prisma.user.findUnique({
+        where: { id: uid }, select: { name: true, handle: true },
+      });
+      const actorName = actor?.name?.trim() || (actor?.handle ? `@${actor.handle}` : 'Someone');
       await this.notifications.createNotification({
         userId: post.userId,
+        actorUserId: uid,
         type: 'post_like',
         title: 'New like',
-        body: 'Someone liked your post.',
+        body: `${actorName} liked your post.`,
         link: `/feed?postId=${encodeURIComponent(pid)}`,
       });
     }
@@ -723,6 +728,22 @@ export class PostsService {
         userId: uid,
       },
     });
+
+    if (comment.userId !== uid) {
+      const [actor, target] = await Promise.all([
+        this.prisma.user.findUnique({ where: { id: uid }, select: { name: true, handle: true } }),
+        this.prisma.comment.findUnique({ where: { id: cid }, select: { postId: true } }),
+      ]);
+      const actorName = actor?.name?.trim() || (actor?.handle ? `@${actor.handle}` : 'Someone');
+      await this.notifications.createNotification({
+        userId: comment.userId,
+        actorUserId: uid,
+        type: 'comment_like',
+        title: 'Comment liked',
+        body: `${actorName} liked your comment.`,
+        link: target ? `/feed?postId=${encodeURIComponent(target.postId)}` : '/feed',
+      });
+    }
 
     return { liked: true };
   }
