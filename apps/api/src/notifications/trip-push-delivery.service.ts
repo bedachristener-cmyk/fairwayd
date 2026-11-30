@@ -25,7 +25,7 @@ export class TripPushDeliveryService {
     const safePath = path && !path.startsWith('//') &&
       (path === '/follow-requests' || path === '/feed' ||
         path.startsWith('/feed?') || path.startsWith('/feed#') ||
-        /^\\/u\\/[a-zA-Z0-9_-]+$/.test(path))
+        (path.startsWith('/u/') && path.length > 3 && !path.slice(3).includes('/')))
       ? path : '/';
     const subscriptions = await this.prisma.pushSubscription.findMany({
       where: { userId }, select: { id: true, endpoint: true, p256dh: true, auth: true },
