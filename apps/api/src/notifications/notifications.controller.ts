@@ -21,6 +21,16 @@ function getRequestUserId(req: any) {
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
+  @Get('category-preferences')
+  categoryPreferences(@Req() req: any) {
+    return this.notifications.categoryPreferences(getRequestUserId(req));
+  }
+
+  @Patch('category-preferences')
+  updateCategoryPreferences(@Req() req: any, @Body() body: unknown) {
+    return this.notifications.updateCategoryPreferences(getRequestUserId(req), body);
+  }
+
   @Get('email-preferences')
   emailPreferences(@Req() req: any) {
     return this.notifications.emailPreferences(getRequestUserId(req));
