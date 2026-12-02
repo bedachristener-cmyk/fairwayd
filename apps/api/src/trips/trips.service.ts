@@ -1729,7 +1729,7 @@ export class TripsService {
             String(after?.type ?? before?.type ?? '').toLowerCase() === 'restaurant'
               ? 'Meeting time'
               : String(after?.type ?? before?.type ?? '').toLowerCase() === 'golf_round'
-                ? 'Transfer time' : 'Departure from hotel'],
+                ? 'Pick Up time' : 'Departure from hotel'],
           ['locationName', 'Location'], ['provider', 'Provider'],
           ['notes', 'Notes'], ['returnToHotel', 'Return to hotel'],
           ['roundDurationMinutes', 'Round duration'], ['bookingRef', 'Booking reference'],
